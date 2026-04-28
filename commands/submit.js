@@ -4,7 +4,6 @@ const {
   TextInputBuilder,
   TextInputStyle,
   ActionRowBuilder,
-  MessageFlags,
 } = require("discord.js");
 const submissionSessions = require("../services/submissionSessions");
 
@@ -22,19 +21,12 @@ module.exports = {
   async execute(interaction) {
     const screenshot = interaction.options.getAttachment("screenshot", true);
 
-    if (!screenshot.contentType || !screenshot.contentType.startsWith("image/")) {
-      await interaction.reply({
-        content: "Please upload a valid image file as the screenshot.",
-        flags: MessageFlags.Ephemeral,
-      });
-      return;
-    }
-
     const sessionId = submissionSessions.create({
       userId: interaction.user.id,
       groupId: interaction.guildId || "dm",
       imageUrl: screenshot.url,
       attachmentName: screenshot.name,
+      contentType: screenshot.contentType || null,
     });
 
     const modal = new ModalBuilder()
@@ -48,6 +40,14 @@ module.exports = {
       .setRequired(true)
       .setMaxLength(100)
       .setPlaceholder("Enter your team name");
+
+    const groupNumberInput = new TextInputBuilder()
+      .setCustomId("group_number")
+      .setLabel("Group Number")
+      .setStyle(TextInputStyle.Short)
+      .setRequired(true)
+      .setMaxLength(3)
+      .setPlaceholder("e.g. 1");
 
     const killsInput = new TextInputBuilder()
       .setCustomId("kills")
@@ -67,6 +67,7 @@ module.exports = {
 
     modal.addComponents(
       new ActionRowBuilder().addComponents(teamNameInput),
+      new ActionRowBuilder().addComponents(groupNumberInput),
       new ActionRowBuilder().addComponents(killsInput),
       new ActionRowBuilder().addComponents(positionInput)
     );

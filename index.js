@@ -16,6 +16,14 @@ const client = new Client({
   partials: [Partials.Channel],
 });
 
+client.on("error", (error) => {
+  console.error("Discord client error:", error);
+});
+
+process.on("unhandledRejection", (error) => {
+  console.error("Unhandled promise rejection:", error);
+});
+
 client.commands = new Collection();
 
 function loadCommands() {

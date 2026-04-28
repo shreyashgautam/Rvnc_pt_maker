@@ -5,12 +5,15 @@ Discord bot starter for tournament result submissions using `discord.js` v14 and
 ## Features in this step
 
 - `/submit` slash command
+- `/manualverify` mod command
 - Screenshot attachment upload via command option
-- Modal for team name, kills, and position
+- Modal for team name, group number, kills, and position
 - Validation for numeric kills and position `1-25`
-- Supabase save with `verified: false`
+- Supabase save with OCR-backed `verified` updates
 - `/test` command for quick bot health check
-- OCR-ready structure for the next step
+- OCR verification using `tesseract.js`
+- Image preprocessing using `sharp`
+- Smart regex-based kill detection for patterns like `Finishes 6` and `6 Finishes`
 - Step 2 prompt/spec included in `STEP2_OCR_PROMPT.md`
 
 ## Project structure
@@ -18,6 +21,7 @@ Discord bot starter for tournament result submissions using `discord.js` v14 and
 ```text
 DC_BOT/
 ├── commands/
+│   ├── manualverify.js
 │   ├── submit.js
 │   └── test.js
 ├── events/
@@ -25,12 +29,15 @@ DC_BOT/
 │   └── ready.js
 ├── services/
 │   ├── db.js
+│   ├── imageProcessor.js
 │   ├── ocr.js
 │   ├── submissionSessions.js
 │   └── verification.js
 ├── STEP2_OCR_PROMPT.md
 ├── supabase/
 │   └── schema.sql
+├── utils/
+│   └── regex.js
 ├── .env.example
 ├── .gitignore
 ├── index.js
@@ -64,9 +71,12 @@ npm run dev
 ## Flow
 
 1. User runs `/submit` and attaches a screenshot.
-2. Bot opens a modal for team name, kills, and position.
-3. Bot validates values and stores the screenshot URL plus form data in Supabase.
-4. Bot replies: `Submission received. Verification pending.`
+2. Bot opens a modal for team name, group number, kills, and position.
+3. Bot stores the submission in Supabase with `verified: false`.
+4. Bot preprocesses the screenshot, runs OCR, and extracts kills using regex patterns.
+5. Bot updates the submission with the final verification result.
+6. If OCR fails or mismatches, bot asks the user to contact a moderator.
+7. A moderator can run `/manualverify team_name:<name> group_number:<number> verified:true` to manually approve the latest matching submission.
 
 ## Next OCR step suggestion
 

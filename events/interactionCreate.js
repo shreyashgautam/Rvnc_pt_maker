@@ -1,6 +1,14 @@
 const { MessageFlags } = require("discord.js");
-const { saveSubmission } = require("../services/db");
+const {
+  createSubmission,
+  updateSubmissionVerification,
+} = require("../services/db");
 const submissionSessions = require("../services/submissionSessions");
+const { verifySubmission } = require("../services/verification");
+
+function isUnknownInteractionError(error) {
+  return error?.code === 10062 || error?.rawError?.code === 10062;
+}
 
 function parseInteger(value) {
   if (!/^\d+$/.test(value.trim())) {
@@ -29,6 +37,13 @@ module.exports = {
         await command.execute(interaction, client);
       } catch (error) {
         console.error(`Command execution failed for /${interaction.commandName}:`, error);
+
+        if (isUnknownInteractionError(error)) {
+          console.warn(
+            `Interaction expired before /${interaction.commandName} could respond. Ask the user to run the command again.`
+          );
+          return;
+        }
 
         const payload = {
           content: "Something went wrong while running that command.",
@@ -64,7 +79,21 @@ module.exports = {
       return;
     }
 
+    if (
+      !session.contentType ||
+      !session.contentType.toLowerCase().startsWith("image/")
+    ) {
+      await interaction.reply({
+        content: "Please upload a valid image file as the screenshot.",
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
     const teamName = interaction.fields.getTextInputValue("team_name").trim();
+    const groupNumber = parseInteger(
+      interaction.fields.getTextInputValue("group_number")
+    );
     const kills = parseInteger(interaction.fields.getTextInputValue("kills"));
     const position = parseInteger(interaction.fields.getTextInputValue("position"));
 
@@ -84,6 +113,14 @@ module.exports = {
       return;
     }
 
+    if (groupNumber === null || groupNumber < 1 || groupNumber > 100) {
+      await interaction.reply({
+        content: "Group Number must be a valid number between 1 and 100.",
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
     if (position === null || position < 1 || position > 25) {
       await interaction.reply({
         content: "Position must be a number between 1 and 25.",
@@ -93,29 +130,74 @@ module.exports = {
     }
 
     try {
-      await saveSubmission({
+      await interaction.deferReply({
+        flags: MessageFlags.Ephemeral,
+      });
+
+      const submission = await createSubmission({
         group_id: session.groupId,
+        group_number: groupNumber,
         team_name: teamName,
         kills,
         position,
         image_url: session.imageUrl,
       });
 
+      const verification = await verifySubmission({
+        imageUrl: session.imageUrl,
+        submittedKills: kills,
+        submittedPosition: position,
+      });
+
+      await updateSubmissionVerification(submission.id, verification.verified);
       submissionSessions.delete(sessionId);
 
-      await interaction.reply({
-        content: "Submission received. Verification pending.",
-        flags: MessageFlags.Ephemeral,
-      });
+      if (verification.status === "verified") {
+        await interaction.editReply("✅ Verified successfully");
+        return;
+      }
+
+      if (verification.status === "mismatch") {
+        await interaction.editReply(
+          `❌ Verification failed for ${submission.team_name} (Group ${submission.group_number}). OCR detected ${verification.detectedKills ?? "unknown"} kills and position ${verification.detectedPosition ?? "unknown"}. Contact a mod for manual verification.`
+        );
+        return;
+      }
+
+      if (verification.status === "position_not_found") {
+        await interaction.editReply(
+          `Submission saved for ${submission.team_name} (Group ${submission.group_number}), but OCR could not read the match position. Contact a mod for manual verification.`
+        );
+        return;
+      }
+
+      if (verification.status === "kills_not_found") {
+        await interaction.editReply(
+          `Submission saved for ${submission.team_name} (Group ${submission.group_number}), but OCR could not read the kills correctly. Contact a mod for manual verification.`
+        );
+        return;
+      }
+
+      await interaction.editReply(
+        `Submission saved for ${submission.team_name} (Group ${submission.group_number}), but OCR could not verify the screenshot. Contact a mod for manual verification.`
+      );
     } catch (error) {
       console.error("Failed to save submission:", error);
 
-      await interaction.reply({
+      const payload = {
         content: error.message.includes("SUPABASE")
           ? error.message
           : "Submission could not be saved right now. Please try again.",
         flags: MessageFlags.Ephemeral,
-      });
+      };
+
+      if (interaction.deferred || interaction.replied) {
+        await interaction.editReply(payload.content);
+      } else {
+        await interaction.reply(payload);
+      }
+    } finally {
+      submissionSessions.delete(sessionId);
     }
   },
 };

@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const { createClient } = require("@supabase/supabase-js");
 
 let supabaseClient = null;
@@ -69,13 +70,29 @@ function getSupabase() {
   return supabaseClient;
 }
 
-async function saveSubmission(payload) {
-  const { data, error } = await getSupabase()
+async function createSubmission(payload) {
+  const submission = {
+    id: crypto.randomUUID(),
+    ...payload,
+    verified: false,
+  };
+
+  const { error } = await getSupabase()
     .from("submissions")
-    .insert({
-      ...payload,
-      verified: false,
-    })
+    .insert(submission);
+
+  if (error) {
+    throw error;
+  }
+
+  return submission;
+}
+
+async function updateSubmissionVerification(submissionId, verified) {
+  const { error, data } = await getSupabase()
+    .from("submissions")
+    .update({ verified })
+    .eq("id", submissionId)
     .select()
     .single();
 
@@ -86,7 +103,41 @@ async function saveSubmission(payload) {
   return data;
 }
 
+async function getSubmissionById(submissionId) {
+  const { data, error } = await getSupabase()
+    .from("submissions")
+    .select("*")
+    .eq("id", submissionId)
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return data;
+}
+
+async function getLatestSubmissionByTeamAndGroup(teamName, groupNumber) {
+  const { data, error } = await getSupabase()
+    .from("submissions")
+    .select("*")
+    .ilike("team_name", teamName)
+    .eq("group_number", groupNumber)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+
+  return data;
+}
+
 module.exports = {
+  createSubmission,
+  getSubmissionById,
+  getLatestSubmissionByTeamAndGroup,
   getSupabase,
-  saveSubmission,
+  updateSubmissionVerification,
 };
