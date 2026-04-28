@@ -6,6 +6,7 @@ Discord bot starter for tournament result submissions using `discord.js` v14 and
 
 - `/submit` slash command
 - `/manualverify` mod command
+- `/leaderboard` command with Publish PT button
 - Screenshot attachment upload via command option
 - Modal for team name, group number, kills, and position
 - Validation for numeric kills and position `1-25`
@@ -22,6 +23,7 @@ Discord bot starter for tournament result submissions using `discord.js` v14 and
 DC_BOT/
 ├── commands/
 │   ├── manualverify.js
+│   ├── leaderboard.js
 │   ├── submit.js
 │   └── test.js
 ├── events/
@@ -29,6 +31,7 @@ DC_BOT/
 │   └── ready.js
 ├── services/
 │   ├── db.js
+│   ├── leaderboard.js
 │   ├── imageProcessor.js
 │   ├── ocr.js
 │   ├── submissionSessions.js
@@ -77,6 +80,7 @@ npm run dev
 5. Bot updates the submission with the final verification result.
 6. If OCR fails or mismatches, bot asks the user to contact a moderator.
 7. A moderator can run `/manualverify team_name:<name> group_number:<number> verified:true` to manually approve the latest matching submission.
+8. Use `/leaderboard group_number:<number>` to preview the BGMI points table and publish it with the `Publish PT` button.
 
 ## Next OCR step suggestion
 

@@ -134,10 +134,27 @@ async function getLatestSubmissionByTeamAndGroup(teamName, groupNumber) {
   return data;
 }
 
+async function getVerifiedSubmissionsByGroup(groupId, groupNumber) {
+  const { data, error } = await getSupabase()
+    .from("submissions")
+    .select("*")
+    .eq("group_id", groupId)
+    .eq("group_number", groupNumber)
+    .eq("verified", true)
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    throw error;
+  }
+
+  return data || [];
+}
+
 module.exports = {
   createSubmission,
   getSubmissionById,
   getLatestSubmissionByTeamAndGroup,
+  getVerifiedSubmissionsByGroup,
   getSupabase,
   updateSubmissionVerification,
 };

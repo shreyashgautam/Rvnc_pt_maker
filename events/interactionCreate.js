@@ -1,8 +1,13 @@
-const { MessageFlags } = require("discord.js");
+const { MessageFlags, PermissionFlagsBits } = require("discord.js");
 const {
   createSubmission,
+  getVerifiedSubmissionsByGroup,
   updateSubmissionVerification,
 } = require("../services/db");
+const {
+  buildLeaderboard,
+  formatLeaderboard,
+} = require("../services/leaderboard");
 const submissionSessions = require("../services/submissionSessions");
 const { verifySubmission } = require("../services/verification");
 
@@ -55,6 +60,55 @@ module.exports = {
         } else {
           await interaction.reply(payload);
         }
+      }
+
+      return;
+    }
+
+    if (interaction.isButton()) {
+      if (!interaction.customId.startsWith("publish-pt:")) {
+        return;
+      }
+
+      if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
+        await interaction.reply({
+          content: "Only moderators can publish the points table.",
+          flags: MessageFlags.Ephemeral,
+        });
+        return;
+      }
+
+      const groupNumber = Number.parseInt(interaction.customId.split(":")[1], 10);
+      const groupId = interaction.guildId || "dm";
+
+      try {
+        const submissions = await getVerifiedSubmissionsByGroup(groupId, groupNumber);
+        const leaderboard = buildLeaderboard(submissions);
+
+        if (leaderboard.length === 0) {
+          await interaction.reply({
+            content: "No verified submissions found for this group yet.",
+            flags: MessageFlags.Ephemeral,
+          });
+          return;
+        }
+
+        const message = formatLeaderboard(groupNumber, leaderboard);
+
+        await interaction.channel.send({
+          content: message,
+        });
+
+        await interaction.reply({
+          content: `Points table published for Group ${groupNumber}.`,
+          flags: MessageFlags.Ephemeral,
+        });
+      } catch (error) {
+        console.error("Failed to publish points table:", error);
+        await interaction.reply({
+          content: "Could not publish the points table right now.",
+          flags: MessageFlags.Ephemeral,
+        });
       }
 
       return;
