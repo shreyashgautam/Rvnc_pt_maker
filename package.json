@@ -1,0 +1,19 @@
+{
+  "name": "dc_bot",
+  "version": "1.0.0",
+  "description": "Discord submission bot with Supabase storage and OCR-ready structure.",
+  "main": "index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "engines": {
+    "node": ">=18.17.0"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.8",
+    "discord.js": "^14.19.3",
+    "dotenv": "^16.4.5"
+  }
+}
